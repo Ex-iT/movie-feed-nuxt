@@ -67,13 +67,13 @@ async function fetchDetails() {
   <article>
     <Accordion @open="fetchDetails">
       <template #summary>
-        <nuxt-img
+        <img
           :src="props.programme.channel_logo"
           :alt="props.programme.channel_label"
           width="40"
           height="40"
           loading="lazy"
-        />
+        >
         <div class="info">
           <div class="details">
             <h2>{{ props.programme.title }}</h2>

@@ -28,14 +28,14 @@ const hasExternalLinks = computed(() => props.details.generic.imdb || props.deta
       <strong>Kijkwijzer:</strong>
       <ul>
         <li v-for="({ name, icon }, index) in props.details.metadata.guidance.filter((guidance) => Boolean(guidance.icon))" :key="`guidance-${index}`">
-          <NuxtImg
+          <img
             loading="lazy"
             :src="icon"
             :alt="name"
             :title="name"
             width="20"
             height="20"
-          />
+          >
         </li>
       </ul>
     </div>
@@ -49,14 +49,14 @@ const hasExternalLinks = computed(() => props.details.generic.imdb || props.deta
         rel="noreferrer noopener"
         @click.stop
       >
-        <NuxtImg
+        <img
           src="/assets/logo_imdb.svg"
           :alt="`Bekijk ${props.programme.title} op IMDb`"
           :title="`Bekijk ${props.programme.title} op IMDb`"
           width="79"
           height="40"
           loading="lazy"
-        />
+        >
       </a>
 
       <a
@@ -66,14 +66,14 @@ const hasExternalLinks = computed(() => props.details.generic.imdb || props.deta
         rel="noreferrer noopener"
         @click.stop
       >
-        <NuxtImg
+        <img
           src="/assets/yt_btn_play.svg"
           :alt="`Bekijk ${props.programme.title} op YouTube`"
           :title="`Bekijk ${props.programme.title} op YouTube`"
           width="57"
           height="40"
           loading="lazy"
-        />
+        >
       </a>
     </div>
   </div>

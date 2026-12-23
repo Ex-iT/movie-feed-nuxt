@@ -14,7 +14,9 @@ Daily overview of movies on Dutch TV. Lists today's and tomorrow's films from th
 | Bundler   | Vite                                               |
 | Server    | Nitro 2 (runs on Vercel)                           |
 | UI        | Vue 3, CSS custom properties                       |
-| Images    | `@nuxt/image` (optimized via tvgidsassets CDN)     |
+| Images    | Native `<img>` (direct TVgids assets CDN)          |
+| PWA       | `@vite-pwa/nuxt` (Workbox service worker)          |
+| Testing   | Vitest + `@nuxt/test-utils` + Vue Test Utils       |
 | Linting   | ESLint via `@antfu/eslint-config` (sole formatter) |
 
 ## Architecture
@@ -28,7 +30,7 @@ Clicking a movie title triggers a lazy fetch for the detail data (description, i
 | Route                            | Caching    | Purpose                                                         |
 | -------------------------------- | ---------- | --------------------------------------------------------------- |
 | `/`                              | `no-store` | SSR page. Uses `useFetch` for programme list.                   |
-| `GET /api/v1/programmes`         | `no-store` | Enriched list (no details). Called from `useFetch` during SSR.  |
+| `GET /api/v1/programmes`         | 2 min SWR  | Enriched list (no details). Called from `useFetch` during SSR.  |
 | `GET /api/v1/programmes/:mainId` | 24 hr SWR  | Single movie details. Called on-demand from `MovieCardContent`. |
 | `GET /rss`                       | 30 min SWR | RSS 2.0 feed of today's movies.                                 |
 
@@ -38,7 +40,7 @@ Clicking a movie title triggers a lazy fetch for the detail data (description, i
 - **Channel logos** from TVgids assets CDN
 - **Live progress bar** on currently-airing movies
 - **Lazy details** with loading state — synopsis, year, rating, kijkwijzer icons, IMDb / YouTube links
-- **PWA** — installable on mobile homescreen (manifest + icons)
+- **PWA** — installable on mobile homescreen (manifest + icons); a Workbox service worker precaches static app assets for repeat opens (SSR HTML stays network-only)
 - **Native share** via Web Share API (Android/iOS)
 - **Shareable deep links** — open a movie detail modal directly via URL (`/?movie=<id>&ch=<id>&ps=<epoch>&pe=<epoch>`)
 - **Dutch language** UI (nl-NL locale, Europe/Amsterdam timezone)
@@ -58,6 +60,10 @@ pnpm run generate     # static generation
 pnpm run preview      # preview production build
 ```
 
+### Vercel deployment
+
+Production runs on Vercel via Nuxt's auto-detected Nitro `vercel` preset (`VERCEL=1 pnpm build` emits `.vercel/output`; no custom build command needed). Use Node.js 24.x in the Vercel project to match `.nvmrc`. `vercel.json` sets the edge `Permissions-Policy` header, and `nitro.future.nativeSWR: true` keeps caching as runtime `Cache-Control` headers (`s-maxage` + `stale-while-revalidate`) instead of legacy ISR routes. The static output includes the service worker, manifest/icons, `_nuxt/**`, and `assets/**`. No environment variables are required in production; optional `NUXT_API_URI` / `NUXT_ASSET_URI` overrides are for local mock upstreams only (used by `scripts/lighthouse-server.mjs`).
+
 ### Linting
 
 ```bash
@@ -66,4 +72,19 @@ pnpm run lint:js      # eslint only
 pnpm run lint:ts      # nuxt typecheck only
 ```
 
-CI runs `pnpm run lint` + `pnpm run build` (no test or deploy step).
+### Unit tests
+
+```bash
+pnpm run test:unit         # Vitest run once
+pnpm run test:unit:watch   # Vitest watch mode
+```
+
+### Lighthouse CI
+
+```bash
+pnpm run build
+pnpm exec lhci autorun --config=lighthouserc.mobile.json
+pnpm exec lhci autorun --config=lighthouserc.desktop.json
+```
+
+CI runs separate reusable workflows for lint (`lint.yml`), unit tests (`unit-tests.yml`), and Lighthouse/build (`lighthouse.yml`), orchestrated by `ci.yml` with a final `ci-success` gate; no deploy step. Node 24 is pinned via `.nvmrc`, and the Lighthouse mock upstream is `scripts/lighthouse-server.mjs` (no external network needed).

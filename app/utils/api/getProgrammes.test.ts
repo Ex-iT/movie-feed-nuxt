@@ -66,7 +66,7 @@ describe('getProgrammes', () => {
     expect(result.today).toEqual([])
     expect(result.tomorrow).toEqual(tomorrow)
     expect(result.log).toEqual({
-      message: 'Unable to fetch programmes data',
+      message: 'Film informatie kan niet worden opgehaald, probeer het later opnieuw.',
       success: false,
     })
   })
@@ -81,7 +81,7 @@ describe('getProgrammes', () => {
     expect(result.today).toEqual([])
     expect(result.tomorrow).toEqual([])
     expect(result.log).toEqual({
-      message: 'Unable to fetch programmes data',
+      message: 'Film informatie kan niet worden opgehaald, probeer het later opnieuw.',
       success: false,
     })
   })

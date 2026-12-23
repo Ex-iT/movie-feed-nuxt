@@ -1,6 +1,7 @@
-const API_URI = 'https://json.tvgids.nl'
+const env = (Reflect.get(globalThis, 'process') as { env?: Record<string, string | undefined> } | undefined)?.env ?? {}
+const API_URI = env.NUXT_API_URI || 'https://json.tvgids.nl'
 const API_VERSION = 'v6'
-const ASSET_URI = 'https://tvgidsassets.nl'
+const ASSET_URI = env.NUXT_ASSET_URI || 'https://tvgidsassets.nl'
 const ASSET_VERSION = 'v388'
 const ASSET_DIMENSIONS = '40x40'
 

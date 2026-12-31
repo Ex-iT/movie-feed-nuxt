@@ -27,13 +27,13 @@ onMounted(() => {
 <template>
   <div class="asset-details">
     <div ref="assetRef" class="asset-image" :class="{ loaded: imageLoaded }" @load.capture="onImageLoad">
-      <nuxt-img
+      <img
         :src="mainImage"
         :alt="props.details?.generic?.title"
         width="615"
         height="400"
         loading="lazy"
-      />
+      >
     </div>
     <div class="synopsis">
       <p v-if="props.programme.descr">

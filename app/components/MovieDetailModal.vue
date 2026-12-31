@@ -189,12 +189,12 @@ onUnmounted(() => {
       </button>
 
       <div class="modal-header">
-        <nuxt-img
+        <img
           :src="channelLogo"
           :alt="channelLabel"
           width="40"
           height="40"
-        />
+        >
         <div class="modal-header-info">
           <h2>{{ title }}</h2>
           <div v-if="broadcastDay || startTime" class="modal-broadcast" :class="{ past: isPast }">

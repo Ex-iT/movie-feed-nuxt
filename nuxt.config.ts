@@ -46,9 +46,36 @@ export default defineNuxtConfig({
 
   css: ['@/assets/css/tokens.css', '@/assets/css/main.css'],
 
-  modules: ['@nuxt/image'],
+  features: {
+    // Inline the global CSS (tokens + main) into the SSR head to remove the
+    // render-blocking entry stylesheet request.
+    inlineStyles: true,
+  },
+
+  modules: ['@vite-pwa/nuxt'],
+
+  pwa: {
+    // Reuse public/manifest.json instead of generating a second manifest.
+    manifest: false,
+    registerType: 'autoUpdate',
+    strategies: 'generateSW',
+    generateSW: {
+      globPatterns: ['**/*.{js,css,json,ico,png,svg,jpg,webp}'],
+      // SSR HTML is never precached; keep navigations network-only.
+      navigateFallback: null,
+      skipWaiting: true,
+      clientsClaim: true,
+      cleanupOutdatedCaches: true,
+    },
+  },
 
   nitro: {
+    // Use runtime Cache-Control headers (s-maxage + stale-while-revalidate)
+    // for routeRules cache/swr on Vercel instead of legacy ISR mapping, which
+    // otherwise emits ISR routes with expiration: false (never revalidate).
+    future: {
+      nativeSWR: true,
+    },
     devStorage: {
       cache: {
         driver: 'memory',
@@ -64,7 +91,7 @@ export default defineNuxtConfig({
     },
     '/': { headers: { 'Cache-Control': 'no-store, max-age=0' } },
     '/rss': { swr: HALF_HOUR_SEC, headers: { 'content-type': 'application/rss+xml; charset=utf-8' } },
-    '/api/v1/programmes': { headers: { 'Cache-Control': 'no-store, max-age=0' } },
+    '/api/v1/programmes': { cache: { swr: true, maxAge: 120, staleMaxAge: 120 } },
     '/api/v1/programmes/**': { swr: DAY_SEC },
     '/_nuxt/**': { headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } },
     '/assets/**': { headers: { 'Cache-Control': 'public, max-age=0, must-revalidate' } },

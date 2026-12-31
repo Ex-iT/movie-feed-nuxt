@@ -20,7 +20,7 @@ export default async function getProgrammes(): Promise<Programmes> {
     today,
     tomorrow,
     log: failed
-      ? { message: 'Unable to fetch programmes data', success: false }
+      ? { message: 'Film informatie kan niet worden opgehaald, probeer het later opnieuw.', success: false }
       : { message: '', success: true },
   }
 }

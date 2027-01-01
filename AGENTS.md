@@ -37,16 +37,30 @@ CI is split into reusable workflows (`lint.yml`, `unit-tests.yml`, `lighthouse.y
   - `index.ts` — placeholder endpoint returning 418
   - `programmes.get.ts` — list endpoint (SSR, returns enriched movie data without details)
   - `programmes/[mainId].get.ts` — detail endpoint (lazy, cached 24 hr), validates `mainId` is numeric
+  - `health.get.ts` — liveness check (`no-store`)
+  - `openapi.json.get.ts` — OpenAPI 3.1 document (`application/openapi+json`)
 - `server/routes/` — Nitro top-level routes
   - `rss.get.ts` — RSS 2.0 feed (today's movies only, cached 30 min SWR)
+  - `robots.txt.get.ts` — crawl rules, Content Signals, `Sitemap`, and `Agentmap` generated from `SITE_URL`
+  - `sitemap.xml.get.ts` — sitemap with canonical homepage URL
+  - `docs/api.get.ts` — lightweight HTML API docs
+  - `auth.md.get.ts` — informational Markdown stating no authentication is required
+  - `.well-known/api-catalog.get.ts` — RFC 9727 linkset (OpenAPI, docs, health)
+  - `.well-known/ai-catalog.json.get.ts` — ARD manifest (API + Agent Skills)
+  - `.well-known/agent-skills/index.json.get.ts` — Agent Skills index with SHA-256 digest
+  - `.well-known/agent-skills/movie-feed-programmes/SKILL.md.get.ts` — skill Markdown artifact
+- `server/middleware/` — `agent-headers.ts` (homepage `Link` + `Vary: Accept`), `agent-markdown.ts` (Markdown content negotiation on `/`)
+- `server/utils/` — `agentDiscovery.ts` (discovery paths, Link header, URL/header helpers), `openapi.ts`, `accept.ts` (`prefersMarkdown`), `renderProgrammesMarkdown.ts`
+- `server/agent-skills/movie-feed-programmes.ts` — skill name, description, and Markdown source used for the digest
+- `app/utils/webmcp.ts` + `app/plugins/webmcp.client.ts` — optional WebMCP tools (`get_programmes`, `open_programme`) registered when `window.toolManager` or `document.modelContext` exists
 - `shared/types/` — TypeScript types shared between app and server
-- `public/` — PWA icons, manifest, favicon, robots.txt, `assets/bg.jpg`
+- `public/` — PWA icons, manifest, favicon, `assets/bg.jpg`
 - `vercel.json` — Vercel edge headers (replaces platform `Permissions-Policy`)
 - `.github/workflows/` — reusable `lint.yml`, `unit-tests.yml`, and `lighthouse.yml` orchestrated by `ci.yml`
 - `vitest.config.ts` — Vitest config (Nuxt environment; `app/**/*.test.ts` and `server/**/*.test.ts`)
 - `scripts/lighthouse-server.mjs` — deterministic mock upstream + starts the production server for Lighthouse CI
 - `lighthouserc.mobile.json` / `lighthouserc.desktop.json` — Lighthouse CI collect/assert/upload configs (budgets: mobile LCP < 2.5s, CLS < 0.1, TBT warn 300ms; desktop LCP < 1.5s, CLS < 0.1, TBT warn 150ms; reports go to gitignored `.lighthouseci/`)
-- `app/config.ts` — API URIs, channel map, tick interval, site URL, cache duration constants; `NUXT_API_URI` / `NUXT_ASSET_URI` env overrides let `scripts/lighthouse-server.mjs` point the built server at its local mock upstream
+- `app/config.ts` — API URIs, channel map, tick interval, site URL (currently `https://dev.ex-it.nl` for dev testing; change to `https://moviefeed.ex-it.nl` for production), cache duration constants; `NUXT_API_URI` / `NUXT_ASSET_URI` env overrides let `scripts/lighthouse-server.mjs` point the built server at its local mock upstream
 - `app/utils/api/` — API client helpers; `app/composables/` — composables (`useNow.ts` shared clock; `useProgress.ts` composable returning a `progress` computed over it)
 - `app/utils/getProgrammeUrl.ts` — builds app deep-link URLs (`SITE_URL/?movie=…&ch=…&ps=…&pe=…`) via `URL`/`searchParams`; used by `Sharer` and the RSS feed (`escapeXml`-wrapped there for the `&` separators)
 - `app/utils/stripHtml.ts` — strips HTML tags from strings (used for API synopsis data)
@@ -69,6 +83,7 @@ The `@/` path alias resolves to `app/` (Nuxt 4 default).
 - **Error handling**: API utils (`getMovies`, `getDetails`) throw `Error` on failure (not returning `{ ok: false }`). `getProgrammes` uses `Promise.allSettled`, so one failed day still returns the other day's list — but with `log.success: false`, at which point `Card` shows its error state with a retry button instead of the list. `Card` shows a separate empty state when both days are empty. The RSS route lets upstream failures propagate (5xx) instead of serving an empty feed.
 - **Performance / PWA shell**: `features.inlineStyles: true` inlines the global `tokens.css` + `main.css` into the SSR head so there is no render-blocking entry stylesheet (component styles are already inlined). All images use native `<img>` with direct TVgids CDN URLs (or local SVGs) — `@nuxt/image` was removed so no IPX route or Sharp/libvips server bundle is shipped (Nitro server build 22.88 MB → 1.51 MB; `.output/server` 24 MB → 2.4 MB). `@vite-pwa/nuxt` generates a Workbox service worker (`generateSW`, `registerType: 'autoUpdate'`) that precaches static app assets (`js,css,json,ico,png,svg,jpg,webp`); `navigateFallback: null` keeps navigations/SSR HTML network-only, `skipWaiting`/`clientsClaim`/`cleanupOutdatedCaches` handle updates, and `manifest: false` reuses `public/manifest.json`. `experimental.ssrStreaming` was measured (TTFB ~444ms → ~104ms, first chunk ~445ms → ~105ms) but did not lower LCP/FCP, so it remains disabled. `public/assets/bg.jpg` WebP/AVIF conversions were measured (24.6 KB → 22.5 / 12.1 KB) but did not improve LCP, so the original JPG is kept; `background-attachment: fixed` is already applied.
 - **Passed state**: The `passed` CSS class is computed reactively in `Card/CardItem.vue` from a shared clock (`useNow` composable: module-scope ref + a single `rAF`/`setTimeout` chain, paused on `visibilitychange`), not from the server-provided `is_passed`. `CardItem` takes an optional `pe` prop and only reads the clock when it is present, so cards without `pe` (and the page/modal) don't re-render each tick (Vue 3.5 stable computed propagation). An `isMounted` ref (set in `onMounted`) gates the clock read so SSR and hydration both return `false`, preventing a hydration mismatch. `useProgress()` is a composable returning a `progress` computed over the same shared clock plus `updateProgress`, activated on mount, and no longer mutates `programme.is_passed`.
+- **Agent discovery & content negotiation**: `server/middleware/agent-headers.ts` attaches `Link` discovery relations (`api-catalog`, `ai-catalog`, `describedby`, `service-desc`, `service-doc`) and merges `Vary: Accept` on `/` (including `?movie=...` deep links). `server/middleware/agent-markdown.ts` returns Dutch Markdown (times, channels, titles, deep links; no synopses) when `prefersMarkdown()` sees `Accept: text/markdown` winning over HTML; it fetches the cached `/api/v1/programmes` endpoint and sets `no-store` plus the same `Link`/`Vary` headers. Discovery files are plain server routes with no external dependencies; Agent Skills digest is computed with `node:crypto` from the exact `SKILL_MARKDOWN` string. `server/routes/robots.txt.get.ts` declares `Content-Signal: ai-train=no, search=yes, ai-input=yes`, `Sitemap`, and `Agentmap`, all derived from `SITE_URL` (as are sitemap, discovery documents, skill markdown, auth.md, OpenAPI server URL, RSS, and programme deep links). OAuth/OIDC metadata, OAuth Protected Resource Metadata, MCP Server Card, and DNS-AID are intentionally not published because the API is public/read-only and there is no auth or MCP server.
 
 ## Testing & Guardrails
 
@@ -88,7 +103,7 @@ The `@/` path alias resolves to `app/` (Nuxt 4 default).
 
 - **ESLint is the sole formatter** (`@antfu/eslint-config` with `formatters: true`, `vue: true`). VSCode: `editor.formatOnSave: false`, `source.fixAll.eslint` on save.
 - **No `.env.example`** exists; `.env` files are gitignored but none committed.
-- **Tests**: see Testing & Guardrails above; unit tests live under `app/**/*.test.ts` and `server/**/*.test.ts`.
+- **Tests**: see Testing & Guardrails above; unit tests live under `app/**/*.test.ts` and `server/**/*.test.ts`. Agent-readiness routes have colocated tests covering sitemap, robots content, discovery headers/Vary merging, OpenAPI, health, docs, API catalog, ARD manifest, Agent Skills index/digest, Accept parsing, Markdown rendering, and WebMCP registration (all with stubbed handlers; no network).
 - **Deployed on Vercel**; `vercel.json` overrides Vercel-edge `Permissions-Policy` header.
 - External API: `https://json.tvgids.nl` (TVgids.nl JSON, Dutch TV listings); channel logos use `https://tvgidsassets.nl` directly.
 - `.nuxtrc` is generated by Nuxt module setup tracking (contains the `@nuxt/test-utils` version marker) and should be committed (currently untracked until the branch is committed).

@@ -27,12 +27,29 @@ Clicking a movie title triggers a lazy fetch for the detail data (description, i
 
 ### API endpoints
 
-| Route                            | Caching    | Purpose                                                         |
-| -------------------------------- | ---------- | --------------------------------------------------------------- |
-| `/`                              | `no-store` | SSR page. Uses `useFetch` for programme list.                   |
-| `GET /api/v1/programmes`         | 2 min SWR  | Enriched list (no details). Called from `useFetch` during SSR.  |
-| `GET /api/v1/programmes/:mainId` | 24 hr SWR  | Single movie details. Called on-demand from `MovieCardContent`. |
-| `GET /rss`                       | 30 min SWR | RSS 2.0 feed of today's movies.                                 |
+| Route                            | Caching    | Purpose                                                                         |
+| -------------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| `/`                              | `no-store` | SSR page. Uses `useFetch` for programme list. Supports `Accept: text/markdown`. |
+| `GET /api/v1/programmes`         | 2 min SWR  | Enriched list (no details). Called from `useFetch` during SSR.                  |
+| `GET /api/v1/programmes/:mainId` | 24 hr SWR  | Single movie details. Called on-demand from `MovieCardContent`.                 |
+| `GET /rss`                       | 30 min SWR | RSS 2.0 feed of today's movies.                                                 |
+| `GET /api/v1/health`             | `no-store` | Liveness check (`{ status: 'ok', service: 'movie-feed' }`).                     |
+| `GET /api/v1/openapi.json`       | 1 hr       | OpenAPI 3.1 description of the public API.                                      |
+
+### Agent & API discovery
+
+| Route                                                      | Purpose                                                                                     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `/robots.txt`                                              | Crawl rules, `Content-Signal: ai-train=no, search=yes, ai-input=yes`, `Sitemap`, `Agentmap` |
+| `/sitemap.xml`                                             | Canonical homepage URL                                                                      |
+| `/.well-known/api-catalog`                                 | RFC 9727 linkset pointing at OpenAPI, docs, and health (`application/linkset+json`)         |
+| `/.well-known/ai-catalog.json`                             | ARD manifest listing the API and Agent Skills index                                         |
+| `/.well-known/agent-skills/index.json`                     | Agent Skills discovery index with SHA-256 digest                                            |
+| `/.well-known/agent-skills/movie-feed-programmes/SKILL.md` | Skill instructions for agents using the MovieFeed API                                       |
+| `/docs/api`                                                | Lightweight human-readable API documentation                                                |
+| `/auth.md`                                                 | Informational document stating that no authentication is required                           |
+
+The homepage sends discovery `Link` headers (`api-catalog`, `ai-catalog`, `describedby`, `service-desc`, `service-doc`) and `Vary: Accept`. Requests to `/` with `Accept: text/markdown` receive a Dutch Markdown listing (times, channels, titles, and deep links) instead of the SSR HTML. Phase 3 also registers optional browser WebMCP tools (`get_programmes`, `open_programme`) when `window.toolManager` or `document.modelContext` is available. Absolute URLs in `robots.txt`, sitemap, discovery documents, OpenAPI, RSS, skill markdown, auth.md, and deep links all derive from `SITE_URL` in `app/config.ts` (currently set to `https://dev.ex-it.nl` for testing).
 
 ## Features
 

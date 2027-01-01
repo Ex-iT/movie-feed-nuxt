@@ -31,4 +31,4 @@ export const DAY_SEC = 86400
 export const TICK_TIME = 1e3
 export const IMDB_URL = 'https://www.imdb.com/title/'
 export const YT_URL = 'https://www.youtube.com/watch?v='
-export const SITE_URL = 'https://moviefeed.ex-it.nl'
+export const SITE_URL = 'https://dev.ex-it.nl'
